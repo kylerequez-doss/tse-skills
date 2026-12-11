@@ -1,11 +1,14 @@
-# TSE Process Skills
+# TSE Skills
 
-Claude Code skills for the **TSE Process Library** in Notion. The library is a single index page that links to one page per TSE process, and every process page follows the same baseline template.
+Claude Code skills for DOSS Technical Support Engineering (TSE). Each skill lives in its own folder with a `SKILL.md` and, if it needs them, `references/` and `scripts/`.
 
-| Skill | Command | What it does |
-|---|---|---|
-| [tse-create-process-page](tse-create-process-page/SKILL.md) | `/tse-create-process-page` | Asks for each template field through interactive questions (any field except the title can be left empty), shows a draft, then creates the process page under the index. Creating the page also adds its link to the index's **Processes** section. |
-| [tse-update-process-page](tse-update-process-page/SKILL.md) | `/tse-update-process-page` | Lists the process pages, lets you pick one and the fields to change, asks for each new value interactively, shows a before → after table, then rewrites only those sections and adds a change-log entry. |
+| Skill | Command | What it does | Needs |
+|---|---|---|---|
+| [tse](tse/SKILL.md) | `/tse` | Opens a Pylon ticket as its own herdr workspace: finds the ticket's Customer-Installs org, makes the ticket folder, and opens a "doss cli" tab and a "robopmo" tab, each running Claude. | herdr, robopmo, doss CLI, Pylon connector, `~/fds-configbases`, `~/Documents/ROBOPMO-Workspace/Customer-Installs` |
+| [tse-rca](tse-rca/SKILL.md) | `/tse-rca` | Drafts an internal RCA (Initial, Follow-up or Close the Loop) for a post-go-live ticket in the team's Pylon RCA format. | Pylon connector |
+| [tse-design-doc](tse-design-doc/SKILL.md) | `/tse-design-doc` | Writes a TSE design doc for a ticket or build and publishes it as a Claude artifact page. | Claude artifacts connector |
+| [tse-create-process-page](tse-create-process-page/SKILL.md) | `/tse-create-process-page` | Asks for each field of the process template, shows a draft, then creates the process page under the TSE Process Library index in Notion. | Notion connector, `curl` |
+| [tse-update-process-page](tse-update-process-page/SKILL.md) | `/tse-update-process-page` | Lets you pick a process page and the fields to change, shows a before → after table, then rewrites only those sections and adds a revision-history row. | Notion connector |
 
 ## Install
 
@@ -15,46 +18,50 @@ You need Git first (check with `git --version`):
 
 - **macOS:** `xcode-select --install`
 - **Linux / WSL (Ubuntu):** `sudo apt install git`
-- **Windows:** `winget install --id Git.Git -e` (Claude Code on Windows needs Git for Windows anyway)
+- **Windows:** `winget install --id Git.Git -e`
 
 ### macOS, Linux and WSL (Terminal)
 
 ```bash
-git clone https://github.com/kylerequez-doss/tse-process-skills.git ~/tse-process-skills
+git clone https://github.com/kylerequez-doss/tse-skills.git ~/tse-skills
 mkdir -p ~/.claude/skills
-ln -sfn ~/tse-process-skills/tse-create-process-page ~/.claude/skills/tse-create-process-page
-ln -sfn ~/tse-process-skills/tse-update-process-page ~/.claude/skills/tse-update-process-page
+for s in ~/tse-skills/tse*/; do ln -sfn "${s%/}" ~/.claude/skills/"$(basename "$s")"; done
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/kylerequez-doss/tse-process-skills.git "$HOME\tse-process-skills"
+git clone https://github.com/kylerequez-doss/tse-skills.git "$HOME\tse-skills"
 New-Item -ItemType Directory -Force -Path "$HOME\.claude\skills" | Out-Null
-foreach ($s in "tse-create-process-page", "tse-update-process-page") {
-  New-Item -ItemType Junction -Path "$HOME\.claude\skills\$s" -Target "$HOME\tse-process-skills\$s"
+Get-ChildItem -Directory "$HOME\tse-skills" -Filter "tse*" | ForEach-Object {
+  New-Item -ItemType Junction -Path "$HOME\.claude\skills\$($_.Name)" -Target $_.FullName
 }
 ```
 
-This uses directory junctions, which need no admin rights or Developer Mode.
+This uses directory junctions, which need no admin rights or Developer Mode. The `tse` skill uses herdr and bash scripts, so it is meant for macOS, Linux or WSL.
+
+Only want some skills? Link just those folders.
 
 ### Then
 
-Restart Claude Code (or open a new session) and type `/tse-` to check that both skills show up.
+Restart Claude Code (or open a new session) and type `/tse` to check that the skills show up.
 
 ### Getting updates
 
 The skills folder links to the clone, so pulling updates the skills:
 
-- macOS / Linux / WSL: `git -C ~/tse-process-skills pull`
-- Windows: `git -C "$HOME\tse-process-skills" pull`
+- macOS / Linux / WSL: `git -C ~/tse-skills pull`
+- Windows: `git -C "$HOME\tse-skills" pull`
 
-## Requirements
+Run the install loop again after a pull that adds a new skill folder.
 
-- The **Notion** connector enabled in Claude, with access to the TSE Process Library pages.
-- `curl` (used to check walkthrough video links before embedding them).
+## Adding a skill
 
-## Process page layout
+1. Make a folder named after the skill (`tse-<name>`) with a `SKILL.md` whose frontmatter `name` matches the folder.
+2. Put supporting files in `references/` or `scripts/` inside that folder.
+3. Add a row to the table above, commit and push.
+
+## Process page layout (process-page skills)
 
 Document info (team, created, last updated, video status) → Purpose → Scope (applies when / does not apply to) → Roles and responsibilities → Prerequisites → Procedure (+ decision points) → Walkthrough video → Known issues → References → Revision history (date, change, and who made it).
 

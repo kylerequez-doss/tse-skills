@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeHE ASN for Non-D2000 Shipments</title>
+<meta name="claude:search" content="A design document for sending KeHE advance ship notices (EDI 856) from the ERP when an order ships from a location other than the main 3PL. It covers background, approach, current and future process flows, data findings, field coverage, design changes, a build plan, tests, open questions, risks and references. Laid out as an engineering design doc with a sticky table of contents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: design doc for the TSE team and Aaron
+   IDEA the TSE ticket write-up (sticky TOC, finding as title, figure cards, stage cards)
+   PICTURE current vs future KeHE ASN flow, with the missing path marked
+   COLOUR Doss ARP tokens: limestone page, ink text, ocean links, lime ok, cherry attention
+   TYPE Inter, Geist Mono for code
+   LAYOUT 200px sticky TOC left, document right; phone: chip bar */
+:root{color-scheme:light dark;
+--bg:light-dark(oklch(99% .002 75),oklch(16.5% .002 75));
+--ink:light-dark(oklch(18.5% .005 75),oklch(98.5% .005 75));
+--mut:light-dark(oklch(42% .005 75),oklch(70% .005 75));
+--acc:light-dark(oklch(30% .18 268.4),oklch(66% .16 268.4));
+--acct:light-dark(oklch(95% .03 268.4),oklch(26% .06 268.4));
+--org:light-dark(oklch(50% .177 28.6),oklch(68% .16 28.6));
+--orgt:light-dark(oklch(97% .02 28.6),oklch(24% .05 28.6));
+--warn:light-dark(oklch(55% .12 71.5),oklch(80% .124 71.5));
+--warnt:light-dark(oklch(96% .04 71.5),oklch(26% .05 71.5));
+--ok:light-dark(oklch(45% .114 153.7),oklch(68% .12 153.7));
+--okt:light-dark(oklch(96% .03 153.7),oklch(24% .04 153.7));
+--line:light-dark(oklch(90% .005 75),oklch(30% .005 75));
+--card:light-dark(oklch(97% .005 75),oklch(20.5% .005 75))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 Inter,system-ui,sans-serif;margin:0}
+main{min-width:0;overflow-x:clip}
+h1,h2,h3{letter-spacing:-.02em;line-height:1.15;margin:0}
+h1{font-size:clamp(26px,3.2vw,36px);font-weight:700;max-width:26ch}
+h2{font-size:22px;font-weight:700;margin-bottom:6px}
+h3{font-size:15px;font-weight:600}
+a{color:var(--acc);text-underline-offset:3px}
+p{margin:0 0 10px;max-width:72ch}
+code{font:12.5px/1.4 "Geist Mono",ui-monospace,monospace;background:var(--card);border:1px solid var(--line);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:48px;max-width:1240px;margin:0 auto;padding-block:32px 64px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+nav.toc{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start;font-size:14px;max-height:calc(100vh - 48px);overflow-y:auto}
+.toc .tt{font-weight:600;color:var(--mut);margin-bottom:8px}
+.toc ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.toc a{display:block;padding:5px 12px;margin-left:-2px;border-left:2px solid transparent;color:var(--mut);text-decoration:none}
+.toc a:hover{color:var(--ink)}
+.toc a.on{color:var(--acc);border-left-color:var(--acc);font-weight:600}
+.toc .tk{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);color:var(--mut);font-size:13px;line-height:1.5}
+.toc .tk a{display:inline;padding:0;border:0;margin:0;color:var(--acc)}
+main section{padding-block:28px;border-top:1px solid var(--line);scroll-margin-top:24px}
+main section:first-child{border-top:0;padding-top:0}
+.lead{font-size:13px;color:var(--mut);margin-bottom:8px}
+.sub{color:var(--mut);font-size:14.5px;margin-bottom:14px}
+.ask{font-size:17px;margin-top:12px;max-width:64ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin-top:20px}
+.fg{border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:var(--card)}
+.fg b{display:block;font-size:clamp(24px,2.6vw,30px);line-height:1.05;font-weight:700;white-space:nowrap}
+.fg span{font-size:13px;color:var(--mut)}
+.fg.hot b{color:var(--org)}
+.fg.good b{color:var(--ok)}
+.pipe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.st{border:1px solid var(--line);border-top:4px solid var(--ok);border-radius:6px;padding:12px;background:var(--bg)}
+.st.blk{border-top-color:var(--org);background:var(--orgt)}
+.st .n{font-size:12.5px;color:var(--mut)}
+.st h3{margin:3px 0 5px}
+.st p{font-size:13.5px;color:var(--mut);margin:0 0 8px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--okt);color:var(--ok)}
+.st.blk .tag{background:var(--org);color:#fff}
+.scroll{overflow-x:auto}
+.chart{border:1px solid var(--line);border-radius:6px;padding:18px 14px;background:var(--card)}
+.fl{display:flex;flex-direction:column;align-items:center;width:100%}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;width:100%}
+.lane{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:6px;text-align:center}
+.nd{width:100%;max-width:300px;border:1px solid var(--ok);border-radius:6px;padding:8px 12px;text-align:center;font-size:13px;line-height:1.4;color:var(--mut);background:var(--okt)}
+.nd b{display:block;color:var(--ink);font-size:13.5px;font-weight:600}
+.nd code{font-size:11.5px}
+.nd.wide{max-width:420px}
+.nd.chg{border:2px solid var(--acc);background:var(--acct)}
+.nd.bad{border:2px dashed var(--org);background:var(--orgt)}
+.ar{position:relative;width:2px;height:30px;background:var(--mut);margin-bottom:6px;flex:none}
+.ar::after{content:"";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);border:5px solid transparent;border-top:6px solid var(--mut);border-bottom:0}
+.ar.new{background:var(--acc);width:3px}.ar.new::after{border-top-color:var(--acc)}
+.ar.bad{background:repeating-linear-gradient(var(--org) 0 4px,transparent 4px 8px)}.ar.bad::after{border-top-color:var(--org)}
+.ar span{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:max-content;max-width:12em;line-height:1.25;overflow-wrap:anywhere;font-size:12px;font-weight:600;color:var(--mut);background:var(--card);padding:0 4px}
+.ar.new span{color:var(--acc)}.ar.bad span{color:var(--org)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--mut);margin-top:14px;justify-content:center}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.k-ok{background:var(--okt);border:1px solid var(--ok)}.k-chg{background:var(--acct);border:2px solid var(--acc)}.k-bad{background:var(--orgt);border:2px dashed var(--org)}
+@media(max-width:600px){.ar span{white-space:normal;width:9em;line-height:1.2}.nd{padding:7px 8px}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:12.5px;color:var(--mut)}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+td.bad{color:var(--org);font-weight:500}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;white-space:nowrap}
+.p-ok{background:var(--okt);color:var(--ok)}.p-warn{background:var(--warnt);color:var(--warn)}.p-acc{background:var(--acct);color:var(--acc)}.p-dim{background:var(--card);color:var(--mut);border:1px solid var(--line)}.p-bad{background:var(--orgt);color:var(--org)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.callout{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:6px;padding:10px 14px;background:var(--acct);font-size:14px;max-width:72ch}
+.callout.bad{border-left-color:var(--org);background:var(--orgt)}
+ul,ol.l{padding-left:20px;margin:0 0 10px}li{margin-bottom:5px;max-width:72ch}
+.checks{list-style:none;padding:0}
+.checks li{display:flex;gap:10px;align-items:flex-start}
+.checks li::before{content:"";flex:none;width:14px;height:14px;margin-top:4px;border:1.5px solid var(--mut);border-radius:3px}
+.checks li.done{color:var(--mut)}
+.checks li.done::before{background:var(--ok);border-color:var(--ok)}
+.note{font-size:13.5px;color:var(--mut)}
+h3.sec{margin:20px 0 8px}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr);gap:0;padding-top:0}
+nav.toc{top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:0 calc(-1*max(4vw,16px));padding:calc(8px + env(safe-area-inset-top,0px)) max(4vw,16px) 8px;overflow-x:auto}
+.toc .tt,.toc .tk{display:none}
+.toc ol{display:flex;gap:4px;border:0;white-space:nowrap}
+.toc a{border:0;margin:0;border-radius:99px;padding:5px 12px}
+.toc a.on{background:var(--acct)}
+main{padding-top:24px}
+main section{scroll-margin-top:60px}
+.pipe,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:600;color:var(--mut);flex:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<div class="layout">
+<nav class="toc" aria-label="Sections">
+  <div class="tt">On this page</div>
+  <ol>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#background">1. Background</a></li>
+    <li><a href="#approach">2. Approach</a></li>
+    <li><a href="#solution">3. Solution</a></li>
+    <li><a href="#process">4. Process</a></li>
+    <li><a href="#data">5. Data</a></li>
+    <li><a href="#coverage">6. Field coverage</a></li>
+    <li><a href="#design">7. Design changes</a></li>
+    <li><a href="#build">8. Build plan</a></li>
+    <li><a href="#testing">9. Testing</a></li>
+    <li><a href="#questions">10. Open questions</a></li>
+    <li><a href="#risks">11. Risks</a></li>
+    <li><a href="#refs">12. References</a></li>
+  </ol>
+  <div class="tk">Mezcla v2.0 · <a href="https://app.usepylon.com/issues?issueNumber=32942">Pylon #32942</a><br>Requester Justin Grender<br>Owner Kyle Requez<br>Scoped 2026-12-08 · TSE (assumed) · nothing built</div>
+</nav>
+
+<main>
+<section id="summary">
+  <div class="lead">Mezcla v2.0 (1.5 OMS/IMS) · Pylon #32942 · Design doc</div>
+  <h1>KeHE orders shipped from APEX get no ASN, and Doss used to send them</h1>
+  <p class="ask">SPS builds KeHE ASNs only from D2000's shipment confirmation (945). An order shipped from APEX Display Group has no 945, so it gets no ASN. Before September 2026, Doss sent KeHE ASNs itself, including for APEX shipments. This design restores that path for KeHE shipments that don't ship from D2000, sent by hand from the outbound shipment so D2000 orders never get a second ASN.</p>
+  <div class="figs">
+    <div class="fg"><b>7</b><span>KeHE orders shipped from APEX, Aug 2025 to Dec 2026</span></div>
+    <div class="fg good"><b>3 of 3</b><span>Doss ASNs accepted in SPS for the July APEX batch</span></div>
+    <div class="fg hot"><b>0</b><span>ASNs for <a href="https://app.doss.com/record/be31e877-d969-48f4-8af5-7e3f77021cd3">SO-5137</a> (PO 4020401)</span></div>
+    <div class="fg"><b>1–2 days</b><span>estimated build and test, if SPS confirms</span></div>
+  </div>
+  <h3 class="sec">Contents</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Section</th><th>Covers</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><a href="#background">Background and requirements</a></td><td>Justin's report and current limitations</td></tr>
+      <tr><td>2</td><td><a href="#approach">Approach and rationale</a></td><td>Key design decisions</td></tr>
+      <tr><td>3</td><td><a href="#solution">Solution overview</a></td><td>Parts 1 and 2, status, scope</td></tr>
+      <tr><td>4</td><td><a href="#process">Process and system flow</a></td><td>End-to-end, current and future state</td></tr>
+      <tr><td>5</td><td><a href="#data">Data assessment</a></td><td>APEX shipments and SPS evidence</td></tr>
+      <tr><td>6</td><td><a href="#coverage">Field coverage</a></td><td>Old KeHE ASN fields vs v2</td></tr>
+      <tr><td>7</td><td><a href="#design">Design changes</a></td><td>Ship notice, Send ASN button, SSCC, late ASN</td></tr>
+      <tr><td>8</td><td><a href="#build">Build plan</a></td><td>Part 1 and Part 2 checklists</td></tr>
+      <tr><td>9</td><td><a href="#testing">Testing</a></td><td>Cases and expected results</td></tr>
+      <tr><td>10</td><td><a href="#questions">Open questions</a></td><td>Questions for Justin, SPS and Aaron</td></tr>
+      <tr><td>11</td><td><a href="#risks">Risks</a></td><td>Risks and mitigations</td></tr>
+      <tr><td>12</td><td><a href="#refs">References</a></td><td>Ticket, workflows, evidence</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="background">
+  <h2>1. Background and requirements</h2>
+  <p>On 2026-12-07 Justin reported no ASN or invoice for KeHE PO 4020401 (<a href="https://app.doss.com/record/be31e877-d969-48f4-8af5-7e3f77021cd3">SO-5137</a>). It shipped from <a href="https://app.doss.com/record/f6b12e00-1a2a-405d-8d3b-2c37221627b3">APEX Display Group</a>, location #21 in Lansdale, PA, a kitter that builds display shippers. The invoice is resolved: the 810 for <a href="https://app.doss.com/record/a92cc239-892c-4a2e-a3c7-85b253a49a52">INV-2781</a> was held for a missing SKU weight, set to 11 lbs, resent, and acknowledged by KeHE. Justin then asked whether Doss can send the ASN; Aaron asked us to scope it.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Period</th><th>Who sends the KeHE ASN</th><th>APEX shipments</th></tr></thead>
+    <tbody>
+      <tr><td>Until Sep 2026 (old org)</td><td>Doss: <a href="https://admin.doss.com/organization/3ae3ed84-e6dc-4a7f-b3ed-42a2f9202e78/action/2f1b5485-80c3-4f95-923c-503e28eaeb86">Send ASN via SPS</a>, KeHE branch, turned on by hand per shipment</td><td><span class="pill p-ok">Got ASNs</span></td></tr>
+      <tr><td>From ~Sep 21 2026</td><td>SPS, built from D2000's 945 (<a href="https://app.usepylon.com/issues?issueNumber=13866">#13866</a>)</td><td><span class="pill p-bad">Not covered</span></td></tr>
+      <tr><td>Nov 2026 (v2 org)</td><td><a href="https://admin.doss.com/organization/d8934a01-630b-4cf2-bbc6-865226c8ba42/configbase/workflow/ab2ec4f1-9c26-4a33-ac95-8833394d7680">send-sps-ship-notice</a>: UNFI only, D2000 only</td><td><span class="pill p-bad">No ASN</span></td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="sec">Current limitations</h3>
+  <ul>
+    <li>v2 never sends a KeHE ASN: <code>send_sps_ship_notice.ts</code> stops on any order that isn't UNFI.</li>
+    <li>The UNFI path also refuses any shipment not from Distribution 2000, and its ship-from address is fixed text.</li>
+    <li>v2 has no pallet serial (SSCC) generator; the UNFI ASN sends it blank.</li>
+  </ul>
+</section>
+
+<section id="approach">
+  <h2>2. Approach and rationale</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Decision</th><th>Rationale</th></tr></thead>
+    <tbody>
+      <tr><td>Restore the Doss-sent KeHE ASN, not a new integration</td><td>Mezcla's account had a working KeHE 856 from Doss: three APEX shipments went through in August. v2 already holds KeHE's trading partner and vendor ids for the 855 and 810</td></tr>
+      <tr><td>Send by hand, not automatically</td><td>The old org worked this way (Justin turned on Send ASN per shipment). Manual sending means D2000 orders never get a second ASN on top of the 945-built one</td></tr>
+      <tr><td>Only for KeHE shipments not from D2000</td><td>D2000 KeHE orders already get an ASN from SPS; the button refuses them</td></tr>
+      <tr><td>UNFI out of scope</td><td>The 16 UNFI orders APEX shipped were not SPS orders and never had ASNs</td></tr>
+      <tr><td>KeHE invoices don't wait on the ASN</td><td>Unlike UNFI, a KeHE 810 goes out on its own today; holding it on a manual ASN would delay invoices</td></tr>
+      <tr><td>Reuse the old KeHE mapping</td><td>It's the version SPS and KeHE accepted; only the ship-from and pallet serial need a decision (section 6)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="solution">
+  <h2>3. Solution overview</h2>
+  <div class="pipe">
+    <div class="st"><div class="n">Part 1 · send_sps_ship_notice</div><h3>KeHE branch</h3><p>Builds the KeHE 856 when the order is KeHE and the shipment didn't ship from D2000.</p><span class="tag">to build</span></div>
+    <div class="st"><div class="n">Part 1 · send-sps-asn</div><h3>Send ASN button</h3><p>Allowed for KeHE non-D2000 shipments, refused for KeHE D2000 shipments. Same status rules as UNFI.</p><span class="tag">to build</span></div>
+    <div class="st blk"><div class="n">Part 2 · only if KeHE requires it</div><h3>Pallet serial (SSCC)</h3><p>A counter for the pack-level serial, plus a label process with APEX.</p><span class="tag">depends on Q3</span></div>
+  </div>
+  <ul style="margin-top:14px">
+    <li><b>Status:</b> scoping, treated as a TSE activity. Nothing built. Waiting on SPS and Justin (section 10).</li>
+    <li><b>In scope:</b> KeHE shipments from any non-D2000 location; a late ASN for PO 4020401 if wanted.</li>
+    <li><b>Out of scope:</b> UNFI from APEX, automatic sending, changes to KeHE invoicing.</li>
+  </ul>
+</section>
+
+<section id="process">
+  <h2>4. Process and system flow</h2>
+  <h3 class="sec">4.1 End-to-end process</h3>
+  <ol class="l">
+    <li>A KeHE order (850) is taken in from SPS and acknowledged (855).</li>
+    <li>The order ships from D2000 or from another location such as APEX; the outbound shipment is recorded in Doss with carrier, BOL and tracking.</li>
+    <li>The ASN (856) reaches KeHE: from SPS for D2000 shipments, from Doss for the rest.</li>
+    <li>The invoice (810) goes to SPS and QuickBooks.</li>
+  </ol>
+  <h3 class="sec">4.2 Current state vs 4.3 future state</h3>
+  <div class="chart"><div class="cols">
+    <div class="fl">
+      <div class="lane">4.2 Today (v2)</div>
+      <div class="nd"><b>KeHE shipment recorded</b>outbound shipment in Doss</div>
+      <div class="ar"><span>from D2000</span></div>
+      <div class="nd"><b>D2000 sends 945</b>SPS builds the ASN</div>
+      <div class="ar"></div>
+      <div class="nd"><b>KeHE gets the 856</b></div>
+      <div class="ar bad" style="margin-top:14px"><span>from APEX</span></div>
+      <div class="nd bad"><b>No 945, no Doss ASN</b>send-sps-ship-notice stops: not UNFI</div>
+    </div>
+    <div class="fl">
+      <div class="lane">4.3 After the build</div>
+      <div class="nd"><b>KeHE shipment recorded</b>outbound shipment in Doss</div>
+      <div class="ar"><span>from D2000</span></div>
+      <div class="nd"><b>D2000 sends 945</b>SPS builds the ASN · unchanged</div>
+      <div class="ar"></div>
+      <div class="nd"><b>KeHE gets the 856</b></div>
+      <div class="ar new" style="margin-top:14px"><span>from APEX</span></div>
+      <div class="nd chg"><b>User presses Send ASN</b>blocked if carrier, BOL or GTINs missing</div>
+      <div class="ar new"></div>
+      <div class="nd chg"><b>KeHE 856 written to SPS</b>status Submitted</div>
+    </div>
+  </div>
+  <div class="key"><span><i class="k-ok"></i>works today</span><span><i class="k-chg"></i>new</span><span><i class="k-bad"></i>gap</span></div></div>
+</section>
+
+<section id="data">
+  <h2>5. Data assessment</h2>
+  <p>24 outbound shipments have APEX as their ship-from. 23 came over from the old org; PO 4020401 is the first since cutover.</p>
+  <div class="two">
+    <div class="scroll"><table>
+      <thead><tr><th>KeHE PO</th><th>Shipped</th><th>DC</th><th>Send ASN</th></tr></thead>
+      <tbody>
+        <tr><td>3164919</td><td class="num">2025-08-07</td><td>Aurora</td><td>true</td></tr>
+        <tr><td>3662343</td><td class="num">2026-05-05</td><td>Breinigsville</td><td>true</td></tr>
+        <tr><td>3750801</td><td class="num">2026-07-08</td><td>Ellettsville</td><td>true</td></tr>
+        <tr><td>3797322</td><td class="num">2026-07-29</td><td>Elkton</td><td>true · SPS Complete</td></tr>
+        <tr><td>3797316</td><td class="num">2026-07-29</td><td>Douglasville</td><td>true · SPS Complete</td></tr>
+        <tr><td>3797335</td><td class="num">2026-07-29</td><td>Hialeah</td><td>true · SPS Complete</td></tr>
+        <tr><td>4020401</td><td class="num">2026-12-07</td><td>v2 · SO-5137</td><td class="bad">no ASN</td></tr>
+      </tbody>
+    </table></div>
+    <div>
+      <p><b>KeHE:</b> all 6 old-org orders have Send ASN = true. No automation set it for KeHE, so it was turned on by hand. Old-org runs are kept only 30 days, so SPS is the proof: 3797322, 3797316 and 3797335 each show an 856 Error at ~10:08 on 8/4 (wrong carrier code) and Complete after the re-send (<a href="https://app.usepylon.com/issues?issueNumber=10558">#10558</a>).</p>
+      <p><b>UNFI:</b> 16 orders shipped from APEX, all with Is SPS Order = false and Send ASN = false. No ASN was expected.</p>
+      <p class="note">3797316 also has a KeHE 812 (debit/credit) on 8/5; its reason is still to check.</p>
+    </div>
+  </div>
+</section>
+
+<section id="coverage">
+  <h2>6. Field coverage</h2>
+  <p class="sub">The old "Write ASN to SPS - KeHE" step, field by field, against what v2 already holds.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>ASN field</th><th>Old KeHE value</th><th>v2</th></tr></thead>
+    <tbody>
+      <tr><td>Trading partner / vendor</td><td><code>JRZALLEATMEZCLA</code> / <code>02240149</code></td><td><span class="pill p-ok">Have</span> used by KeHE 855 and 810</td></tr>
+      <tr><td>Ship-from</td><td>Fixed: Distribution 2000, 1165 W. Crossroads Pkwy, Romeoville IL 60446, location 117358381</td><td><span class="pill p-warn">Decide</span> D2000 or APEX (Q2)</td></tr>
+      <tr><td>Ship-to</td><td>Order ship-to address and location number</td><td><span class="pill p-ok">Have</span> same as UNFI</td></tr>
+      <tr><td>Vendor address</td><td>Eat Mezcla LLC, 988 5th Ave, New York NY 10075</td><td><span class="pill p-ok">Have</span> fixed text</td></tr>
+      <tr><td>Carrier, BOL, PRO</td><td>Shipment SCAC, BOL, tracking/PRO; method M</td><td><span class="pill p-ok">Have</span> who fills them for APEX is Q4</td></tr>
+      <tr><td>FOB</td><td>Pickup location, DE, PP</td><td><span class="pill p-ok">Have</span></td></tr>
+      <tr><td>Dates</td><td>Ship date, scheduled delivery, notice date/time</td><td><span class="pill p-ok">Have</span></td></tr>
+      <tr><td>Lines</td><td>Per order line: case GTIN, vendor and buyer part, ordered and shipped qty in CA, description</td><td><span class="pill p-ok">Have</span> same shape as UNFI</td></tr>
+      <tr><td>Pack</td><td>One tare (T) pack, SSCC from a counter table, case count as CTN</td><td><span class="pill p-bad">Gap</span> no SSCC counter (Q3)</td></tr>
+      <tr><td>Shipment ID</td><td><code>&lt;PO&gt;ASN</code></td><td><span class="pill p-ok">Have</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note" style="margin-top:10px"><b>Gap summary:</b> one field to decide (ship-from), one to build or drop (SSCC). Everything else maps onto v2 data.</p>
+</section>
+
+<section id="design">
+  <h2>7. Design changes</h2>
+  <h3 class="sec">7.1 <code>workflows/OMS/sps/send_sps_ship_notice.ts</code></h3>
+  <p>Add a KeHE branch beside the UNFI one. It runs when the order's trading partner is KeHE and the shipment's ship-from is not Distribution 2000. It builds the 856 from the section 6 mapping and writes the same SPS ASN status, file path and submitted-at columns. Blocked when carrier, BOL or case GTINs are missing. The UNFI path is unchanged.</p>
+  <h3 class="sec">7.2 <code>endpoints/dynamic-app-utils/send-sps-asn.ts</code></h3>
+  <p>The Send ASN button on an outbound shipment accepts KeHE non-D2000 shipments and refuses KeHE D2000 ones ("SPS builds this ASN from D2000's 945"). Same rules as UNFI: Pending and Blocked can send; Sending and Unknown need reconciliation; Submitted is done. A shared helper in <code>workflows/utils-sps/</code> decides "KeHE, not from D2000" for both files.</p>
+  <h3 class="sec">7.3 Pallet serial (Part 2, only if required)</h3>
+  <p>An SSCC-18 counter for the pack level, as the old org's check-digit table did. Only useful if APEX labels the pallet with the same number.</p>
+  <h3 class="sec">7.4 Late ASN for PO 4020401</h3>
+  <p>After deploy, press Send ASN on SO-5137's shipment if Justin and SPS want it. No backfill for the old-org orders.</p>
+  <p class="note">No schema change. Outbound shipments keep their existing SPS ASN columns.</p>
+</section>
+
+<section id="build">
+  <h2>8. Build plan</h2>
+  <h3 class="sec">Part 1 — KeHE ASN</h3>
+  <ul class="checks">
+    <li class="done">Confirm the gap and the old path (SPS screens, old-org audit)</li>
+    <li>Get answers to Q1–Q4 (SPS, Justin)</li>
+    <li>Take the deploy lock; branch in a worktree</li>
+    <li>KeHE branch in send_sps_ship_notice.ts and the shared helper</li>
+    <li>Send ASN button rules in send-sps-asn.ts</li>
+    <li>Tests (section 9); <code>doss check</code>; scoped <code>deploy --plan</code></li>
+    <li>Deploy with Aaron's approval; release the lock</li>
+    <li>Send the PO 4020401 ASN if wanted (Q5) and check it in SPS</li>
+  </ul>
+  <h3 class="sec">Part 2 — Pallet serial (if Q3 says yes)</h3>
+  <ul class="checks">
+    <li>Agree the label process with APEX</li>
+    <li>SSCC counter and pack-level mapping</li>
+    <li>Tests and deploy</li>
+  </ul>
+</section>
+
+<section id="testing">
+  <h2>9. Testing</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Case</th><th>Expected</th></tr></thead>
+    <tbody>
+      <tr><td>KeHE shipment from APEX, all fields present, Send ASN pressed</td><td>856 built with KeHE ids and the agreed ship-from; status Submitted</td></tr>
+      <tr><td>KeHE shipment from D2000, Send ASN pressed</td><td>Refused; no ASN written</td></tr>
+      <tr><td>KeHE shipment from APEX with no carrier or BOL</td><td>Status Blocked with the reason; nothing sent</td></tr>
+      <tr><td>Blocked shipment fixed, Send ASN pressed again</td><td>Sent; status Submitted</td></tr>
+      <tr><td>UNFI shipment from D2000</td><td>Unchanged behaviour</td></tr>
+      <tr><td>KeHE invoice on an APEX shipment with no ASN</td><td>Invoice still goes to SPS and QuickBooks</td></tr>
+      <tr><td>Test mode on</td><td>ASN built and logged; nothing written to SPS</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="questions">
+  <h2>10. Open questions</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>#</th><th>Question</th><th>Owner</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Is Mezcla's KeHE 856 from Doss still enabled after September, and will SPS accept one for an order with no 945?</td><td>Justin, with SPS</td><td><span class="pill p-warn">Open · blocker</span></td></tr>
+      <tr><td>2</td><td>Ship-from: keep Distribution 2000 (Romeoville), like the old ASNs, or use APEX (Lansdale, PA)?</td><td>Justin</td><td><span class="pill p-warn">Open · blocker</span></td></tr>
+      <tr><td>3</td><td>Does KeHE need a pallet serial (SSCC) on the ASN, and does APEX label the pallets?</td><td>Justin</td><td><span class="pill p-warn">Open · blocker</span></td></tr>
+      <tr><td>4</td><td>For APEX shipments, who gives us the carrier SCAC, BOL and tracking?</td><td>Justin</td><td><span class="pill p-dim">Open</span></td></tr>
+      <tr><td>5</td><td>Send a late ASN for PO 4020401, or has KeHE already received it?</td><td>Justin, with SPS</td><td><span class="pill p-dim">Open</span></td></tr>
+      <tr><td>6</td><td>Will APEX keep shipping KeHE orders, and how often?</td><td>Justin</td><td><span class="pill p-dim">Open</span></td></tr>
+      <tr><td>7</td><td>TSE activity or change order?</td><td>Aaron</td><td><span class="pill p-acc">Assumed TSE</span></td></tr>
+      <tr><td>8</td><td>Was the KeHE 812 on 3797316 an ASN chargeback?</td><td>DOSS team</td><td><span class="pill p-dim">Checking in SPS</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="risks">
+  <h2>11. Risks</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Risk</th><th>Mitigation</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>SPS no longer accepts a Doss-sent KeHE 856</td><td>Confirm first (Q1); if not, SPS re-enables it before any build</td><td><span class="pill p-dim">Open</span></td></tr>
+      <tr><td>A D2000 KeHE order gets a second ASN</td><td>Button refuses D2000 shipments; no automatic sending; test case</td><td><span class="pill p-dim">Open</span></td></tr>
+      <tr><td>KeHE rejects the ship-from (D2000 named for an APEX shipment)</td><td>Decide with Justin (Q2); watch SPS errors on the first send</td><td><span class="pill p-dim">Open</span></td></tr>
+      <tr><td>Wrong carrier code, as in #10558</td><td>Block until SCAC, BOL and tracking are filled; confirm who supplies them (Q4)</td><td><span class="pill p-dim">Open</span></td></tr>
+      <tr><td>SSCC on the ASN doesn't match a physical label</td><td>Build Part 2 only with an APEX label process</td><td><span class="pill p-dim">Open</span></td></tr>
+      <tr><td>KeHE chargeback on PO 4020401</td><td>Check the 812 on 3797316; send the late ASN quickly if wanted</td><td><span class="pill p-dim">Open</span></td></tr>
+      <tr><td>Deploy drags in unrelated pending workflows</td><td>Isolated deploy of these targets only, under the lock</td><td><span class="pill p-dim">Open</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="refs">
+  <h2>12. References</h2>
+  <ul>
+    <li>Ticket: <a href="https://app.usepylon.com/issues?issueNumber=32942">Pylon #32942</a> · related <a href="https://app.usepylon.com/issues?issueNumber=10558">#10558</a> (APEX ASN re-send), <a href="https://app.usepylon.com/issues?issueNumber=9706">#9706</a> (KeHE ASN re-send), <a href="https://app.usepylon.com/issues?issueNumber=13866">#13866</a> (SPS KeHE switch), <a href="https://app.usepylon.com/issues?issueNumber=12695">#12695</a> (ASN changes call)</li>
+    <li>Records: <a href="https://app.doss.com/record/be31e877-d969-48f4-8af5-7e3f77021cd3">SO-5137</a> · <a href="https://app.doss.com/record/a92cc239-892c-4a2e-a3c7-85b253a49a52">INV-2781</a> · <a href="https://app.doss.com/record/f6b12e00-1a2a-405d-8d3b-2c37221627b3">APEX Display Group</a></li>
+    <li>v2 workflow: <a href="https://admin.doss.com/organization/d8934a01-630b-4cf2-bbc6-865226c8ba42/configbase/workflow/ab2ec4f1-9c26-4a33-ac95-8833394d7680">send-sps-ship-notice</a> · endpoint <code>send-sps-asn</code> · configbase <code>prod/mezcla_v20_15_omsims</code></li>
+    <li>Old org: <a href="https://admin.doss.com/organization/3ae3ed84-e6dc-4a7f-b3ed-42a2f9202e78/action/2f1b5485-80c3-4f95-923c-503e28eaeb86">Send ASN via SPS</a> (step "Write ASN to SPS - KeHE")</li>
+    <li>Evidence: SPS Fulfillment Monitor searches for 3797322, 3797316, 3797335; old-org audit <code>working_folders/2026-12-08-po-4020401-asn-invoice/old_org_asn/REPORT.md</code></li>
+  </ul>
+</section>
+</main>
+</div>
+<script>
+{
+  const links=[...document.querySelectorAll('.toc a[href^="#"]')];
+  const byId=Object.fromEntries(links.map(a=>[a.getAttribute('href').slice(1),a]));
+  const secs=[...document.querySelectorAll('main section[id]')];
+  const nav=document.querySelector('nav.toc');
+  let cur='';
+  const setOn=id=>{
+    if(id===cur)return;cur=id;
+    links.forEach(a=>a.classList.toggle('on',a===byId[id]));
+    const a=byId[id];
+    if(a&&window.innerWidth<=1000){nav.scrollTo({left:a.offsetLeft-nav.clientWidth/2+a.offsetWidth/2,behavior:'smooth'});}
+  };
+  const offset=()=>window.innerWidth<=1000?nav.offsetHeight+16:32;
+  const pick=()=>{
+    const y=offset()+window.innerHeight*0.15;
+    let id=secs[0].id;
+    for(const s of secs){if(s.getBoundingClientRect().top<=y)id=s.id;}
+    if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4)id=secs[secs.length-1].id;
+    setOn(id);
+  };
+  document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{
+    const id=a.getAttribute('href').slice(1),s=document.getElementById(id);
+    if(!s)return;
+    e.preventDefault();
+    const smooth=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top:s.getBoundingClientRect().top+window.scrollY-offset()+8,behavior:smooth?'smooth':'auto'});
+    try{history.replaceState(null,'','#'+id);}catch(_){}
+    setOn(id);
+  }));
+  let tick=false;
+  window.addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(()=>{tick=false;pick();});}},{passive:true});
+  window.addEventListener('resize',pick);
+  const start=(location.hash||'').slice(1);
+  if(start&&document.getElementById(start)){document.getElementById(start).scrollIntoView();}
+  pick();
+}
+</script>
+</body></html>
