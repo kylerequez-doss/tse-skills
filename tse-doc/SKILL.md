@@ -1,15 +1,17 @@
 ---
-name: tse-design-doc
-description: Write a TSE design doc or a TSE handoff for a DOSS customer ticket as a Claude artifact web page, always in the same fixed look (sticky table of contents, finding as title, four figure cards, flow chart, status pills) built from this skill's own template and components. Design doc = a scoped build (workflows, endpoints, apps, tables, integrations), 12 fixed sections. Handoff = an investigation passed to someone else, 4 fixed sections, no build promised. Use when the user says /tse-design-doc, "write a design doc", "make a design doc artifact", "scope this build as a doc", "write a handoff", "hand this off", or asks to turn a ticket investigation into a page for Aaron or the team.
+name: tse-doc
+description: Write a TSE doc for a DOSS customer ticket as a Claude artifact web page, always in the same fixed look (sticky table of contents, finding as title, four figure cards, per-process flow charts, status pills) built from this skill's own template and components. Kinds: design doc (a scoped build of workflows, endpoints, apps, tables or integrations, 12 fixed sections) and handoff (an investigation passed to someone else, 4 fixed sections, no build promised). Use when the user says /tse-doc, /tse-doc design, /tse-doc handoff, /tse-design-doc, "write a design doc", "make a design doc artifact", "scope this build as a doc", "write a handoff", "hand this off", or asks to turn a ticket investigation into a page for Aaron or the team.
 ---
 
-# TSE design doc and handoff
+# TSE doc
 
 Turn the investigation already done in this session into one artifact page. Aaron and other TSEs read it without having seen the chat, so every fact stands on its own, with links.
 
 The page always looks the same. Its look comes only from `references/template.html` and `references/components.md`, never from an earlier artifact or from memory. Its contents come from the section list of the doc kind below.
 
 ## 1. Pick the kind
+
+An argument names the kind: `/tse-doc design` or `/tse-doc handoff`. Without one, pick it from the ask:
 
 | The ask | Kind | Sections |
 |---|---|---|
