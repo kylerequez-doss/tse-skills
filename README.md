@@ -6,7 +6,7 @@ Claude Code skills for DOSS Technical Support Engineering (TSE). Each skill live
 |---|---|---|---|
 | [tse](tse/SKILL.md) | `/tse` | Opens a Pylon ticket as its own herdr workspace: finds the ticket's Customer-Installs org, makes the ticket folder, and opens a "doss cli" tab and a "robopmo" tab, each running Claude. | herdr, robopmo, doss CLI, Pylon connector, `~/fds-configbases`, `~/Documents/ROBOPMO-Workspace/Customer-Installs` |
 | [tse-rca](tse-rca/SKILL.md) | `/tse-rca` | Drafts an internal RCA (Initial, Follow-up or Close the Loop) for a post-go-live ticket in the team's Pylon RCA format. | Pylon connector |
-| [tse-design-doc](tse-design-doc/SKILL.md) | `/tse-design-doc` | Writes a TSE design doc for a ticket or build and publishes it as a Claude artifact page. | Claude artifacts connector |
+| [tse-design-doc](tse-design-doc/SKILL.md) | `/tse-design-doc` | Writes a TSE design doc (12 sections, a build to approve) or a handoff (4 sections, what was found) as a Claude artifact page, always from the same template and components. | Claude artifacts connector |
 | [tse-create-process-page](tse-create-process-page/SKILL.md) | `/tse-create-process-page` | Asks for each field of the process template, shows a draft, then creates the process page under the TSE Process Library index in Notion. | Notion connector, `curl` |
 | [tse-update-process-page](tse-update-process-page/SKILL.md) | `/tse-update-process-page` | Lets you pick a process page and the fields to change, shows a before → after table, then rewrites only those sections and adds a revision-history row. | Notion connector |
 
