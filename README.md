@@ -7,6 +7,7 @@ Claude Code skills for DOSS Technical Support Engineering (TSE). Each skill live
 | [tse](tse/SKILL.md) | `/tse` | Opens a Pylon ticket as its own herdr workspace: finds the ticket's Customer-Installs org, makes the ticket folder, and opens a "doss cli" tab and a "robopmo" tab, each running Claude. | herdr, robopmo, doss CLI, Pylon connector, `~/fds-configbases`, `~/Documents/ROBOPMO-Workspace/Customer-Installs` |
 | [tse-rca](tse-rca/SKILL.md) | `/tse-rca` | Drafts an internal RCA (Initial, Follow-up or Close the Loop) for a post-go-live ticket in the team's Pylon RCA format. | Pylon connector |
 | [tse-doc](tse-doc/SKILL.md) | `/tse-doc` (`design`, `handoff`) | Writes a TSE doc as a Claude artifact page: a design doc (12 sections, a build to approve) or a handoff (4 sections, what was found), always from the same template and components. | Claude artifacts connector |
+| [tse-design-doc](tse-design-doc/SKILL.md) | `/tse-design-doc` | **Deprecated:** renamed to `/tse-doc`. Points there and will be removed later. | — |
 | [tse-create-process-page](tse-create-process-page/SKILL.md) | `/tse-create-process-page` | Asks for each field of the process template, shows a draft, then creates the process page under the TSE Process Library index in Notion. | Notion connector, `curl` |
 | [tse-update-process-page](tse-update-process-page/SKILL.md) | `/tse-update-process-page` | Lets you pick a process page and the fields to change, shows a before → after table, then rewrites only those sections and adds a revision-history row. | Notion connector |
 
@@ -55,10 +56,7 @@ The skills folder links to the clone, so pulling updates the skills:
 
 Run the install loop again after a pull that adds a new skill folder.
 
-A pull that renames a skill leaves a broken link under the old name. Remove it, then run the install loop again. `tse-design-doc` is now `tse-doc`:
-
-- macOS / Linux / WSL: `rm ~/.claude/skills/tse-design-doc`
-- Windows: `Remove-Item "$HOME\.claude\skills\tse-design-doc"`
+`tse-design-doc` is deprecated and renamed to `tse-doc`. Its folder stays for now and only points to `/tse-doc`, so existing links keep working. Run the install loop after pulling to add `tse-doc`.
 
 ## Adding a skill
 

@@ -1,6 +1,6 @@
 ---
 name: tse-doc
-description: Write a TSE doc for a DOSS customer ticket as a Claude artifact web page, always in the same fixed look (sticky table of contents, finding as title, four figure cards, per-process flow charts, status pills) built from this skill's own template and components. Kinds: design doc (a scoped build of workflows, endpoints, apps, tables or integrations, 12 fixed sections) and handoff (an investigation passed to someone else, 4 fixed sections, no build promised). Use when the user says /tse-doc, /tse-doc design, /tse-doc handoff, /tse-design-doc, "write a design doc", "make a design doc artifact", "scope this build as a doc", "write a handoff", "hand this off", or asks to turn a ticket investigation into a page for Aaron or the team.
+description: Write a TSE doc for a DOSS customer ticket as a Claude artifact web page, always in the same fixed look (sticky table of contents, finding as title, four figure cards, per-process flow charts, status pills) built from this skill's own template and components. Kinds: design doc (a scoped build of workflows, endpoints, apps, tables or integrations, 12 fixed sections) and handoff (an investigation passed to someone else, 4 fixed sections, no build promised). Use when the user says /tse-doc, /tse-doc design, /tse-doc handoff, "write a design doc", "make a design doc artifact", "scope this build as a doc", "write a handoff", "hand this off", or asks to turn a ticket investigation into a page for Aaron or the team.
 ---
 
 # TSE doc
